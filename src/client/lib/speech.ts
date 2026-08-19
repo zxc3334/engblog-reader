@@ -1,4 +1,4 @@
-﻿/** 从 localStorage 读取用户设置的 TTS 速度（0.5-2.0，默认 1.0） */
+/** 从 localStorage 读取用户设置的 TTS 速度（0.5-2.0，默认 1.0） */
 export function getTtsRate(): number {
   const v = parseFloat(localStorage.getItem('tts.rate') || '1');
   return isNaN(v) ? 1 : Math.max(0.5, Math.min(2, v));
@@ -76,9 +76,15 @@ export function speakPhoneme(symbol: string, phoneticName?: string): boolean {
   return speak(text, 'en-US', 0.85);
 }
 
+let activePairTimer: ReturnType<typeof setTimeout> | null = null;
+
 /** 连续播放 A 与 B 对比词（中间间隔 450ms） */
 export function speakPairSequence(wordA: string, wordB: string, onFinish?: () => void): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (activePairTimer) {
+    clearTimeout(activePairTimer);
+    activePairTimer = null;
+  }
   window.speechSynthesis.cancel();
   const uA = new SpeechSynthesisUtterance(wordA);
   uA.lang = 'en-US';
@@ -86,23 +92,32 @@ export function speakPairSequence(wordA: string, wordB: string, onFinish?: () =>
   const uB = new SpeechSynthesisUtterance(wordB);
   uB.lang = 'en-US';
   uB.rate = getTtsRate();
-  uB.onend = () => onFinish?.();
-  uB.onerror = () => onFinish?.();
+  uB.onend = () => {
+    activePairTimer = null;
+    onFinish?.();
+  };
+  uB.onerror = () => {
+    activePairTimer = null;
+    onFinish?.();
+  };
 
   uA.onend = () => {
-    setTimeout(() => {
+    activePairTimer = setTimeout(() => {
       window.speechSynthesis.speak(uB);
     }, 450);
   };
   uA.onerror = () => {
-    setTimeout(() => {
-      window.speechSynthesis.speak(uB);
-    }, 450);
+    activePairTimer = null;
+    onFinish?.();
   };
   window.speechSynthesis.speak(uA);
 }
 
 export function stopSpeak(): void {
+  if (activePairTimer) {
+    clearTimeout(activePairTimer);
+    activePairTimer = null;
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }

@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { api } from '../api';
 import { speak, speakPhoneme, speakPairSequence } from '../lib/speech';
 
@@ -59,6 +59,7 @@ export default function IpaPage() {
   const [playingPairKey, setPlayingPairKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const audioInstanceRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     api<{ symbols: IpaSymbol[]; pairs: IpaMinimalPair[] }>('/ipa')
@@ -73,10 +74,27 @@ export default function IpaPage() {
       });
   }, []);
 
+  // 监听 Escape 键退出详情 Modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && selectedSymbol) {
+        setSelectedSymbol(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedSymbol]);
+
   const playPhoneme = (s: IpaSymbol, e?: React.MouseEvent) => {
     e?.stopPropagation();
+    if (audioInstanceRef.current) {
+      audioInstanceRef.current.pause();
+      audioInstanceRef.current.src = '';
+      audioInstanceRef.current = null;
+    }
     if (s.audioUrl) {
       const a = new Audio(s.audioUrl);
+      audioInstanceRef.current = a;
       a.play().catch(() => speakPhoneme(s.symbol, s.phoneticName));
     } else {
       speakPhoneme(s.symbol, s.phoneticName);
@@ -393,11 +411,17 @@ export default function IpaPage() {
 
       {/* ── 音标详情弹窗 (Phoneme Detail Modal) ── */}
       {selectedSymbol && (
-        <div className="ipa-modal-overlay" onClick={() => setSelectedSymbol(null)}>
+        <div
+          className="ipa-modal-overlay"
+          onClick={() => setSelectedSymbol(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ipa-modal-title"
+        >
           <div className="ipa-modal-content card" onClick={(e) => e.stopPropagation()}>
             <div className="ipa-modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                <span className="modal-big-symbol">/{selectedSymbol.symbol}/</span>
+                <span id="ipa-modal-title" className="modal-big-symbol">/{selectedSymbol.symbol}/</span>
                 <div>
                   <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                     <span className="ipa-type-badge">{selectedSymbol.subcategory}</span>
@@ -417,7 +441,13 @@ export default function IpaPage() {
                   </div>
                 </div>
               </div>
-              <button className="btn-close-modal" onClick={() => setSelectedSymbol(null)}>×</button>
+              <button
+                className="btn-close-modal"
+                onClick={() => setSelectedSymbol(null)}
+                aria-label="关闭详情弹窗"
+              >
+                ×
+              </button>
             </div>
 
             {/* 大号纯音标播放按钮 */}
@@ -456,7 +486,7 @@ export default function IpaPage() {
                   <div className="ipa-word-card" key={i} onClick={() => playWord(w.word)}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span className="modal-word-name">{w.word}</span>
-                      <button className="btn-word-icon-play" title="播放发音">🔊</button>
+                      <button className="btn-word-icon-play" title="播放发音" aria-label={`播放单词 ${w.word}`}>🔊</button>
                     </div>
                     <div className="modal-word-ipa">{w.ipa}</div>
                     <div className="modal-word-zh">{w.zh}</div>
@@ -476,7 +506,7 @@ export default function IpaPage() {
                 </div>
                 <button
                   className="btn btn-sm btn-primary"
-                  onClick={() => openPairModal(selectedSymbol.contrastPairId!)}
+                  onClick={() => openPairModal(selectedSymbol.contrastPairId as string)}
                 >
                   前往对比训练 →
                 </button>

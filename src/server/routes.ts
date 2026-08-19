@@ -25,7 +25,7 @@ const UA =
 
 function ipaAudioUrl(id: string): string | null {
   const file = path.join(process.cwd(), 'static', 'audio', 'ipa', `${id}.mp3`);
-  return existsSync(file) ? `/audio/ipa/${id}.mp3` : null;
+  return existsSync(file) ? `/static/audio/ipa/${id}.mp3` : null;
 }
 
 export function registerRoutes(app: FastifyInstance): void {
