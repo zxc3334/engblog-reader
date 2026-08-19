@@ -18,14 +18,14 @@ import {
   getTranscriptFromUrl,
   type TranscriptSegment,
 } from './bilibili.js';
-import { IPA_SYMBOLS } from './data/ipa.js';
+import { IPA_SYMBOLS, IPA_MINIMAL_PAIRS } from './data/ipa.js';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
 function ipaAudioUrl(id: string): string | null {
-  const p = path.join(process.cwd(), 'static', 'audio', 'ipa', `${id}.mp3`);
-  return existsSync(p) ? `/static/audio/ipa/${id}.mp3` : null;
+  const file = path.join(process.cwd(), 'static', 'audio', 'ipa', `${id}.mp3`);
+  return existsSync(file) ? `/audio/ipa/${id}.mp3` : null;
 }
 
 export function registerRoutes(app: FastifyInstance): void {
@@ -35,7 +35,11 @@ export function registerRoutes(app: FastifyInstance): void {
   // ── 音标 ──
   app.get('/api/ipa', async () => {
     const symbols = IPA_SYMBOLS.map((s) => ({ ...s, audioUrl: ipaAudioUrl(s.id) }));
-    return { symbols, total: symbols.length };
+    return { symbols, pairs: IPA_MINIMAL_PAIRS, total: symbols.length };
+  });
+
+  app.get('/api/ipa/pairs', async () => {
+    return { pairs: IPA_MINIMAL_PAIRS, total: IPA_MINIMAL_PAIRS.length };
   });
 
   app.get('/api/ipa/:id', async (req, reply) => {

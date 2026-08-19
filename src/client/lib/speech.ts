@@ -23,6 +23,85 @@ export function speak(text: string, lang = 'en-US', rate?: number): boolean {
   }
 }
 
+const PHONEME_SPEECH_MAP: Record<string, string> = {
+  'iː': 'ee',
+  'ɪ': 'ih',
+  'e': 'eh',
+  'æ': 'a',
+  'ʌ': 'uh',
+  'ɜː': 'er',
+  'ə': 'uh',
+  'ɑː': 'ah',
+  'ɒ': 'aw',
+  'ɔː': 'aw',
+  'ʊ': 'oo',
+  'uː': 'oo',
+  'eɪ': 'ay',
+  'aɪ': 'eye',
+  'ɔɪ': 'oy',
+  'aʊ': 'ow',
+  'əʊ': 'oh',
+  'ɪə': 'ear',
+  'eə': 'air',
+  'ʊə': 'oor',
+  'p': 'p',
+  'b': 'b',
+  't': 't',
+  'd': 'd',
+  'k': 'k',
+  'g': 'g',
+  'f': 'f',
+  'v': 'v',
+  'θ': 'th',
+  'ð': 'the',
+  's': 's',
+  'z': 'z',
+  'ʃ': 'sh',
+  'ʒ': 'zh',
+  'h': 'h',
+  'tʃ': 'ch',
+  'dʒ': 'j',
+  'm': 'm',
+  'n': 'n',
+  'ŋ': 'ng',
+  'l': 'l',
+  'r': 'r',
+  'j': 'y',
+  'w': 'w',
+};
+
+/** 朗读纯音标发音 */
+export function speakPhoneme(symbol: string, phoneticName?: string): boolean {
+  const text = phoneticName || PHONEME_SPEECH_MAP[symbol] || symbol;
+  return speak(text, 'en-US', 0.85);
+}
+
+/** 连续播放 A 与 B 对比词（中间间隔 450ms） */
+export function speakPairSequence(wordA: string, wordB: string, onFinish?: () => void): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const uA = new SpeechSynthesisUtterance(wordA);
+  uA.lang = 'en-US';
+  uA.rate = getTtsRate();
+  const uB = new SpeechSynthesisUtterance(wordB);
+  uB.lang = 'en-US';
+  uB.rate = getTtsRate();
+  uB.onend = () => onFinish?.();
+  uB.onerror = () => onFinish?.();
+
+  uA.onend = () => {
+    setTimeout(() => {
+      window.speechSynthesis.speak(uB);
+    }, 450);
+  };
+  uA.onerror = () => {
+    setTimeout(() => {
+      window.speechSynthesis.speak(uB);
+    }, 450);
+  };
+  window.speechSynthesis.speak(uA);
+}
+
 export function stopSpeak(): void {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
