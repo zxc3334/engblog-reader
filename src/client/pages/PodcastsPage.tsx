@@ -1,0 +1,220 @@
+﻿import { useEffect, useState } from 'react';
+import { api } from '../api';
+
+interface PodcastItem {
+  id: number;
+  title: string;
+  show_name: string;
+  audio_url: string;
+  cover_url: string | null;
+  duration: number;
+  description: string;
+  created_at: string;
+}
+
+export default function PodcastsPage() {
+  const [podcasts, setPodcasts] = useState<PodcastItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [showImport, setShowImport] = useState(false);
+  const [title, setTitle] = useState('');
+  const [showName, setShowName] = useState('');
+  const [audioUrl, setAudioUrl] = useState('');
+  const [coverUrl, setCoverUrl] = useState('');
+  const [description, setDescription] = useState('');
+  const [transcriptText, setTranscriptText] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const load = () => {
+    setLoading(true);
+    api<{ items: PodcastItem[] }>('/podcasts')
+      .then((r) => {
+        setPodcasts(r.items);
+        setLoading(false);
+      })
+      .catch((e) => {
+        setError((e as Error).message);
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const handleImport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !audioUrl.trim()) {
+      alert('请填写播客标题与音频链接');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+
+    // 简单分行解析逐字稿
+    const lines = transcriptText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const segments = lines.map((line, idx) => ({
+      start: idx * 5.0,
+      end: (idx + 1) * 5.0,
+      text_en: line,
+      text_zh: '',
+    }));
+
+    try {
+      const res = await api<{ id: number }>('/podcasts/import', {
+        method: 'POST',
+        body: {
+          title: title.trim(),
+          showName: showName.trim(),
+          audioUrl: audioUrl.trim(),
+          coverUrl: coverUrl.trim() || null,
+          description: description.trim(),
+          segments,
+        },
+      });
+      setShowImport(false);
+      setTitle('');
+      setShowName('');
+      setAudioUrl('');
+      setCoverUrl('');
+      setDescription('');
+      setTranscriptText('');
+      load();
+      window.location.hash = `/podcasts/${res.id}`;
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const remove = async (id: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!window.confirm('确定要删除该播客单集吗？')) return;
+    await api(`/podcasts/${id}`, { method: 'DELETE' }).catch(() => {});
+    load();
+  };
+
+  return (
+    <div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+        <div>
+          <h1 className="page-title" style={{ margin: 0 }}>技术播客精听 (Podcasts)</h1>
+          <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>
+            🎧 地铁通勤沉浸式听力与口语影子跟读
+          </div>
+        </div>
+        <button className="btn btn-primary btn-sm" onClick={() => setShowImport(true)}>
+          + 导入播客单集
+        </button>
+      </div>
+
+      {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
+
+      {/* 导入弹窗 */}
+      {showImport && (
+        <div className="card" style={{ marginBottom: 16, background: '#f8fafc', border: '1.5px solid var(--primary)' }}>
+          <h3 style={{ margin: '0 0 10px', fontSize: 16 }}>导入英文技术播客</h3>
+          <form onSubmit={handleImport}>
+            <div className="form-row">
+              <label>播客单集标题 *</label>
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="如：Syntax.fm #780: Modern Web Architecture" required />
+            </div>
+            <div className="form-row">
+              <label>所属节目名称</label>
+              <input value={showName} onChange={(e) => setShowName(e.target.value)} placeholder="如：Syntax.fm / The Changelog" />
+            </div>
+            <div className="form-row">
+              <label>音频直链 URL (.mp3 / .m4a / CDN) *</label>
+              <input value={audioUrl} onChange={(e) => setAudioUrl(e.target.value)} placeholder="https://.../episode.mp3" required />
+            </div>
+            <div className="form-row">
+              <label>封面图片 URL（可选）</label>
+              <input value={coverUrl} onChange={(e) => setCoverUrl(e.target.value)} placeholder="https://.../cover.png" />
+            </div>
+            <div className="form-row">
+              <label>单集简介（可选）</label>
+              <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="简要描述本期探讨的技术主题…" />
+            </div>
+            <div className="form-row">
+              <label>英文逐字稿文本（每行一句，可选）</label>
+              <textarea
+                value={transcriptText}
+                onChange={(e) => setTranscriptText(e.target.value)}
+                placeholder="粘贴英文逐字稿（每行一句，系统将自动划分时间戳）…"
+                rows={4}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting ? '导入中…' : '确认导入'}
+              </button>
+              <button type="button" className="btn" onClick={() => setShowImport(false)}>
+                取消
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {loading && <div className="loading">加载播客库…</div>}
+
+      {!loading && podcasts.length === 0 && (
+        <div className="card loading">
+          暂无播客单集。点击右上角「+ 导入播客单集」或重启服务加载精选单集！
+        </div>
+      )}
+
+      {/* 播客列表 */}
+      <div className="podcast-grid">
+        {podcasts.map((p) => (
+          <div
+            className="card podcast-card-item"
+            key={p.id}
+            onClick={() => (window.location.hash = `/podcasts/${p.id}`)}
+          >
+            <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+              {p.cover_url ? (
+                <img src={p.cover_url} alt="" className="podcast-thumb" style={{ width: 68, height: 68, borderRadius: 8, objectFit: 'cover' }} />
+              ) : (
+                <div className="podcast-thumb-placeholder" style={{ width: 68, height: 68, borderRadius: 8, fontSize: 28 }}>
+                  🎧
+                </div>
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.4, color: 'var(--text)' }}>
+                  {p.title}
+                </div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                  {p.show_name || 'Tech Podcast'} · {p.created_at.slice(0, 10)}
+                </div>
+                {p.description && (
+                  <div className="muted" style={{ fontSize: 12, marginTop: 4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {p.description}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+              <span style={{ fontSize: 13, color: 'var(--primary)', fontWeight: 600 }}>
+                ▶ 进入精听 & 跟读
+              </span>
+              <button
+                className="btn btn-sm"
+                style={{ fontSize: 11, padding: '2px 8px' }}
+                onClick={(e) => remove(p.id, e)}
+              >
+                删除
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

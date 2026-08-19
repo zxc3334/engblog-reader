@@ -1151,3 +1151,249 @@ body.immersive .reader {
     padding: 24px 16px;
   }
 }
+
+/* ── 场景标签与词块库（Chunk Bank）─────────────────────── */
+.scenario-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.popover-tag-btn {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0 !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 6px !important;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.popover-tag-btn:hover {
+  background: rgba(255, 255, 255, 0.25) !important;
+}
+
+.popover-tag-btn.active {
+  background: #2563eb !important;
+  color: #fff !important;
+  border-color: #3b82f6 !important;
+  font-weight: 700;
+}
+
+.review-tag-filters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+}
+
+.chunk-bank-card {
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.chunk-bank-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* ── 完形填空 (Cloze) 挖空回忆 ──────────────────────── */
+.cloze-mystery-box {
+  background: #fefce8 !important;
+  border: 2px dashed #eab308 !important;
+  color: #854d0e !important;
+  cursor: pointer;
+  text-align: center;
+  padding: 16px !important;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.cloze-mystery-box:hover {
+  background: #fef9c3 !important;
+  border-color: #ca8a04 !important;
+}
+
+.cloze-hint {
+  font-size: 12px;
+  color: #a16207;
+  font-weight: 400;
+}
+
+/* ── 播客精听（Podcasts）────────────────────────────── */
+.podcast-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.podcast-card-item {
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.podcast-card-item:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+.podcast-thumb {
+  background: #0f172a;
+  object-fit: cover;
+}
+
+.podcast-thumb-placeholder {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #3b82f6;
+}
+
+/* 置顶音频控制条 */
+.sticky-audio-bar {
+  position: sticky;
+  top: 56px;
+  z-index: 45;
+  background: #0f172a;
+  color: #fff;
+  border-radius: 12px;
+  padding: 12px 16px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  margin-bottom: 12px;
+}
+
+.audio-progress-wrap {
+  margin-bottom: 8px;
+}
+
+.audio-slider {
+  width: 100%;
+  accent-color: #38bdf8;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  height: 6px;
+}
+
+.audio-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.audio-controls-row button {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.audio-controls-row button:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.audio-controls-row .btn-primary {
+  background: #2563eb;
+}
+
+.audio-controls-row .btn-primary:hover {
+  background: #1d4ed8;
+}
+
+.rate-select {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  width: auto;
+  margin-left: auto;
+}
+
+.rate-select option {
+  background: #0f172a;
+  color: #fff;
+}
+
+/* 歌词流逐字稿列表 */
+.podcast-transcript-card {
+  padding: 10px;
+}
+
+.podcast-segment {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+  border: 1px solid transparent;
+  margin-bottom: 4px;
+}
+
+.podcast-segment:hover {
+  background: #f8fafc;
+}
+
+.podcast-segment.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.podcast-seg-time {
+  font-size: 12px;
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  color: var(--muted);
+  width: 44px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.podcast-seg-text {
+  flex: 1;
+}
+
+/* 移动端 H5 适配 */
+@media (max-width: 600px) {
+  .podcast-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .sticky-audio-bar {
+    top: 48px;
+    padding: 10px 12px;
+    border-radius: 8px;
+  }
+
+  .audio-controls-row {
+    gap: 6px;
+  }
+
+  .audio-controls-row button {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .podcast-segment {
+    padding: 10px 8px;
+  }
+}

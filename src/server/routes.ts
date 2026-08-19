@@ -148,7 +148,7 @@ export function registerRoutes(app: FastifyInstance): void {
     return { ok: true };
   });
 
-  // ── 批注 / 词块（文章/视频共用）──
+  // ── 批注 / 词块（文章/视频/播客共用）──
   app.post('/api/annotations', async (req, reply) => {
     const b = req.body as Record<string, any>;
     if (!b.quote) return reply.code(400).send({ error: '缺少 quote' });
@@ -160,11 +160,11 @@ export function registerRoutes(app: FastifyInstance): void {
     const r = getDb()
       .prepare(
         `INSERT INTO annotations
-           (target_type, article_id, video_id, quote, context_before, context_after, position_ref, translation, note, review_due, tag)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+           (target_type, article_id, video_id, podcast_id, quote, context_before, context_after, position_ref, translation, note, review_due, tag)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       )
       .run(
-        b.targetType, b.articleId ?? null, b.videoId ?? null, b.quote,
+        b.targetType, b.articleId ?? null, b.videoId ?? null, b.podcastId ?? null, b.quote,
         b.contextBefore ?? '', b.contextAfter ?? '',
         JSON.stringify(b.positionRef ?? {}), b.translation ?? null,
         b.note ?? null, reviewDue, tag,
@@ -186,6 +186,9 @@ export function registerRoutes(app: FastifyInstance): void {
     } else if (q.videoId) {
       sql += ' AND target_type = ? AND video_id = ?';
       params.push('video', Number(q.videoId));
+    } else if (q.podcastId) {
+      sql += ' AND target_type = ? AND podcast_id = ?';
+      params.push('podcast', Number(q.podcastId));
     }
 
     if (q.tag && q.tag !== 'All') {
@@ -422,6 +425,69 @@ export function registerRoutes(app: FastifyInstance): void {
     }
   });
 
+  // ── 播客 / 音频精听（Podcasts）──
+  app.get('/api/podcasts', async () => {
+    const items = getDb()
+      .prepare('SELECT id, title, show_name, audio_url, cover_url, duration, description, created_at FROM podcasts ORDER BY id DESC')
+      .all();
+    return { items };
+  });
+
+  app.get('/api/podcasts/:id', async (req, reply) => {
+    const id = Number((req.params as { id: string }).id);
+    const p = getDb().prepare('SELECT * FROM podcasts WHERE id = ?').get(id) as any;
+    if (!p) return reply.code(404).send({ error: 'not found' });
+    const segments = getDb()
+      .prepare('SELECT id, seq, start, end, text_en, text_zh FROM podcast_segments WHERE podcast_id = ? ORDER BY seq')
+      .all(id);
+    const annotations = getDb()
+      .prepare(
+        'SELECT id, quote, context_before, context_after, position_ref, translation, note, tag, created_at, updated_at FROM annotations WHERE target_type = ? AND podcast_id = ? ORDER BY id DESC',
+      )
+      .all('podcast', id);
+    return { ...p, segments, annotations };
+  });
+
+  app.post('/api/podcasts/import', async (req, reply) => {
+    const b = req.body as {
+      title?: string;
+      showName?: string;
+      audioUrl?: string;
+      coverUrl?: string;
+      description?: string;
+      segments?: { start: number; end: number; text_en: string; text_zh?: string }[];
+    };
+    if (!b.title || !b.audioUrl) {
+      return reply.code(400).send({ error: '标题与音频链接不能为空' });
+    }
+    const db = getDb();
+    const r = db
+      .prepare(
+        'INSERT INTO podcasts (title, show_name, audio_url, cover_url, duration, description) VALUES (?,?,?,?,?,?)',
+      )
+      .run(b.title.trim(), b.showName?.trim() || '', b.audioUrl.trim(), b.coverUrl || null, 0, b.description?.trim() || '');
+    const podId = lastId(r);
+
+    if (Array.isArray(b.segments) && b.segments.length > 0) {
+      const insSeg = db.prepare(
+        'INSERT INTO podcast_segments (podcast_id, seq, start, end, text_en, text_zh) VALUES (?,?,?,?,?,?)',
+      );
+      b.segments.forEach((s, idx) => {
+        insSeg.run(podId, idx, s.start || 0, s.end || 0, s.text_en || '', s.text_zh || '');
+      });
+    }
+    return { id: podId, title: b.title };
+  });
+
+  app.delete('/api/podcasts/:id', async (req) => {
+    const id = Number((req.params as { id: string }).id);
+    const db = getDb();
+    db.prepare('DELETE FROM podcast_segments WHERE podcast_id = ?').run(id);
+    db.prepare('DELETE FROM annotations WHERE target_type = ? AND podcast_id = ?').run('podcast', id);
+    db.prepare('DELETE FROM podcasts WHERE id = ?').run(id);
+    return { ok: true };
+  });
+
   // ── AI 对话 ──
   app.post('/api/conversations', async (req, reply) => {
     const b = req.body as Record<string, any>;
@@ -527,14 +593,16 @@ export function registerRoutes(app: FastifyInstance): void {
     const db = getDb();
     const items = db
       .prepare(
-        `SELECT a.id, a.target_type, a.article_id, a.video_id,
+        `SELECT a.id, a.target_type, a.article_id, a.video_id, a.podcast_id,
                 a.quote, a.context_before, a.context_after,
                 a.translation, a.note, a.review_count, a.tag,
                 ar.title AS article_title,
-                v.title AS video_title
+                v.title AS video_title,
+                p.title AS podcast_title
          FROM annotations a
          LEFT JOIN articles ar ON a.article_id = ar.id AND a.target_type = 'article'
          LEFT JOIN videos v ON a.video_id = v.id AND a.target_type = 'video'
+         LEFT JOIN podcasts p ON a.podcast_id = p.id AND a.target_type = 'podcast'
          WHERE a.review_due IS NOT NULL AND a.review_due <= ?
          ORDER BY a.review_due ASC, a.id ASC`,
       )
