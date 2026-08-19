@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api';
 import { speak } from '../lib/speech';
 
@@ -20,6 +20,29 @@ interface ChunkExplainResult {
   sweExampleZh: string;
   collocations: string[];
   tips: string;
+}
+
+export function TagPicker({
+  value,
+  onChange,
+}: {
+  value: ScenarioTag;
+  onChange: (t: ScenarioTag) => void;
+}) {
+  return (
+    <div className="row" style={{ gap: 4 }}>
+      {(Object.keys(SCENARIO_TAG_LABELS) as ScenarioTag[]).map((t) => (
+        <button
+          key={t}
+          type="button"
+          className={`popover-tag-btn ${value === t ? 'active' : ''}`}
+          onClick={() => onChange(t)}
+        >
+          {SCENARIO_TAG_LABELS[t].icon} {SCENARIO_TAG_LABELS[t].zh}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 interface Props {
@@ -183,18 +206,7 @@ export default function SelectionPopover({
               {/* 场景标签选择 */}
               <div style={{ marginBottom: 8 }}>
                 <div style={{ fontSize: 11, color: '#9ca3af', marginBottom: 4 }}>适用工作场景：</div>
-                <div className="row" style={{ gap: 4 }}>
-                  {(Object.keys(SCENARIO_TAG_LABELS) as ScenarioTag[]).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      className={`popover-tag-btn ${selectedTag === t ? 'active' : ''}`}
-                      onClick={() => setSelectedTag(t)}
-                    >
-                      {SCENARIO_TAG_LABELS[t].icon} {SCENARIO_TAG_LABELS[t].zh}
-                    </button>
-                  ))}
-                </div>
+                <TagPicker value={selectedTag} onChange={setSelectedTag} />
               </div>
 
               {/* 外企程序员例句 */}
@@ -271,18 +283,7 @@ export default function SelectionPopover({
 
           <div style={{ margin: '6px 0' }}>
             <div style={{ fontSize: 11, color: '#9ca3af', marginBottom: 4 }}>选择场景标签：</div>
-            <div className="row" style={{ gap: 4 }}>
-              {(Object.keys(SCENARIO_TAG_LABELS) as ScenarioTag[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`popover-tag-btn ${selectedTag === t ? 'active' : ''}`}
-                  onClick={() => setSelectedTag(t)}
-                >
-                  {SCENARIO_TAG_LABELS[t].icon} {SCENARIO_TAG_LABELS[t].zh}
-                </button>
-              ))}
-            </div>
+            <TagPicker value={selectedTag} onChange={setSelectedTag} />
           </div>
 
           <textarea

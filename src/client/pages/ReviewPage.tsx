@@ -1,6 +1,7 @@
-﻿import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { api } from '../api';
 import { speak } from '../lib/speech';
+import { getTargetLink } from '../lib/selection';
 import { SCENARIO_TAG_LABELS, type ScenarioTag } from '../components/SelectionPopover';
 
 interface ReviewItem {
@@ -19,6 +20,40 @@ interface ReviewItem {
   article_title: string | null;
   video_title: string | null;
   podcast_title: string | null;
+}
+
+function ReviewTagBar({
+  allItems,
+  selectedTag,
+  onSelectTag,
+}: {
+  allItems: ReviewItem[];
+  selectedTag: string;
+  onSelectTag: (t: string) => void;
+}) {
+  return (
+    <div className="review-tag-filters" style={{ marginBottom: 12 }}>
+      <button
+        className={`btn btn-sm ${selectedTag === 'All' ? 'btn-primary' : ''}`}
+        onClick={() => onSelectTag('All')}
+      >
+        全部 ({allItems.length})
+      </button>
+      {(Object.keys(SCENARIO_TAG_LABELS) as ScenarioTag[]).map((t) => {
+        const cnt = allItems.filter((x) => (x.tag || 'General') === t).length;
+        if (cnt === 0) return null;
+        return (
+          <button
+            key={t}
+            className={`btn btn-sm ${selectedTag === t ? 'btn-primary' : ''}`}
+            onClick={() => onSelectTag(t)}
+          >
+            {SCENARIO_TAG_LABELS[t].icon} {SCENARIO_TAG_LABELS[t].zh} ({cnt})
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function ReviewPage() {
@@ -55,7 +90,9 @@ export default function ReviewPage() {
 
   const next = (action: 'keep' | 'skip') => {
     if (!item) return;
-    api(`/review/${item.id}/${action}`, { method: 'POST', body: {} }).catch(() => {});
+    api(`/review/${item.id}/${action}`, { method: 'POST', body: {} }).catch((err) => {
+      setError((err as Error).message);
+    });
     setShowTrans(false);
     setRevealedCloze(false);
     if (current + 1 >= filteredItems.length) {
@@ -69,13 +106,7 @@ export default function ReviewPage() {
     ? (item.article_title || item.podcast_title || item.video_title || '未知来源')
     : '';
 
-  const link = item
-    ? item.target_type === 'podcast'
-      ? `#/podcasts/${item.podcast_id}`
-      : item.target_type === 'video'
-      ? `#/videos/${item.video_id}`
-      : `#/articles/${item.article_id}`
-    : '';
+  const link = item ? getTargetLink(item) : '#/dashboard';
 
   const tagInfo = item?.tag && SCENARIO_TAG_LABELS[item.tag]
     ? SCENARIO_TAG_LABELS[item.tag]
@@ -88,26 +119,7 @@ export default function ReviewPage() {
     return (
       <div>
         <h1 className="page-title">每日复习 · 程序员词块</h1>
-
-        {/* 标签过滤栏 */}
-        <div className="review-tag-filters" style={{ marginBottom: 16 }}>
-          <button className={`btn btn-sm ${selectedTag === 'All' ? 'btn-primary' : ''}`} onClick={() => handleTagChange('All')}>
-            全部 ({allItems.length})
-          </button>
-          {(Object.keys(SCENARIO_TAG_LABELS) as ScenarioTag[]).map((t) => {
-            const cnt = allItems.filter((x) => (x.tag || 'General') === t).length;
-            if (cnt === 0) return null;
-            return (
-              <button
-                key={t}
-                className={`btn btn-sm ${selectedTag === t ? 'btn-primary' : ''}`}
-                onClick={() => handleTagChange(t)}
-              >
-                {SCENARIO_TAG_LABELS[t].icon} {SCENARIO_TAG_LABELS[t].zh} ({cnt})
-              </button>
-            );
-          })}
-        </div>
+        <ReviewTagBar allItems={allItems} selectedTag={selectedTag} onSelectTag={handleTagChange} />
 
         <div className="review-done">
           <div className="review-done-icon">🎉</div>
@@ -142,24 +154,7 @@ export default function ReviewPage() {
       </div>
 
       {/* 场景标签切换栏 */}
-      <div className="review-tag-filters">
-        <button className={`btn btn-sm ${selectedTag === 'All' ? 'btn-primary' : ''}`} onClick={() => handleTagChange('All')}>
-          全部 ({allItems.length})
-        </button>
-        {(Object.keys(SCENARIO_TAG_LABELS) as ScenarioTag[]).map((t) => {
-          const cnt = allItems.filter((x) => (x.tag || 'General') === t).length;
-          if (cnt === 0) return null;
-          return (
-            <button
-              key={t}
-              className={`btn btn-sm ${selectedTag === t ? 'btn-primary' : ''}`}
-              onClick={() => handleTagChange(t)}
-            >
-              {SCENARIO_TAG_LABELS[t].icon} {SCENARIO_TAG_LABELS[t].zh} ({cnt})
-            </button>
-          );
-        })}
-      </div>
+      <ReviewTagBar allItems={allItems} selectedTag={selectedTag} onSelectTag={handleTagChange} />
 
       <div className="muted" style={{ margin: '8px 0 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
         <span>{current + 1} / {filteredItems.length} 条</span>
@@ -189,8 +184,8 @@ export default function ReviewPage() {
             onClick={() => { setRevealedCloze(true); speak(item.quote); }}
             title="点击揭晓词块并朗读发音"
           >
-            <span style={{ letterSpacing: '2px' }}>[ &nbsp;❓ 点击揭晓词块 &nbsp;]</span>
-            <span className="cloze-hint">💡 试着在脑海中回忆对应英文表达</span>
+            <span style={{ letterSpacing: '2px', fontWeight: 700 }}>[ _____ ? _____ ]</span>
+            <span className="cloze-hint">💡 试着在脑海中回忆对应英文表达（点击揭晓）</span>
           </div>
         ) : (
           <div

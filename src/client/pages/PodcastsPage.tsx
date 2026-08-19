@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 
 interface PodcastItem {
@@ -10,6 +10,89 @@ interface PodcastItem {
   duration: number;
   description: string;
   created_at: string;
+}
+
+function parseTimestamp(timeStr: string): number {
+  const clean = timeStr.trim().replace(',', '.');
+  const parts = clean.split(':').map(Number);
+  if (parts.length === 3) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  if (parts.length === 2) {
+    return parts[0] * 60 + parts[1];
+  }
+  const n = parseFloat(clean);
+  return isNaN(n) ? 0 : n;
+}
+
+function parseSubtitles(raw: string): { start: number; end: number; text_en: string; text_zh: string }[] {
+  if (!raw.trim()) return [];
+  const lines = raw.split('\n').map((l) => l.trim());
+  const segments: { start: number; end: number; text_en: string; text_zh: string }[] = [];
+
+  const timeArrowRegex = /^(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)\s*-->\s*(\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{1,3})?)/;
+  let currentStart = -1;
+  let currentEnd = -1;
+  let currentText: string[] = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line === 'WEBVTT' || /^\d+$/.test(line)) continue;
+
+    const m = line.match(timeArrowRegex);
+    if (m) {
+      if (currentStart >= 0 && currentText.length > 0) {
+        segments.push({
+          start: currentStart,
+          end: currentEnd > currentStart ? currentEnd : currentStart + 4.0,
+          text_en: currentText.join(' '),
+          text_zh: '',
+        });
+        currentText = [];
+      }
+      currentStart = parseTimestamp(m[1]);
+      currentEnd = parseTimestamp(m[2]);
+      continue;
+    }
+
+    if (line === '') {
+      if (currentStart >= 0 && currentText.length > 0) {
+        segments.push({
+          start: currentStart,
+          end: currentEnd > currentStart ? currentEnd : currentStart + 4.0,
+          text_en: currentText.join(' '),
+          text_zh: '',
+        });
+        currentStart = -1;
+        currentEnd = -1;
+        currentText = [];
+      }
+      continue;
+    }
+
+    if (currentStart >= 0) {
+      currentText.push(line);
+    }
+  }
+
+  if (currentStart >= 0 && currentText.length > 0) {
+    segments.push({
+      start: currentStart,
+      end: currentEnd > currentStart ? currentEnd : currentStart + 4.0,
+      text_en: currentText.join(' '),
+      text_zh: '',
+    });
+  }
+
+  if (segments.length > 0) return segments;
+
+  const validLines = lines.filter(Boolean);
+  return validLines.map((l, idx) => ({
+    start: idx * 4.0,
+    end: (idx + 1) * 4.0,
+    text_en: l,
+    text_zh: '',
+  }));
 }
 
 export default function PodcastsPage() {
@@ -51,18 +134,7 @@ export default function PodcastsPage() {
     setSubmitting(true);
     setError('');
 
-    // 简单分行解析逐字稿
-    const lines = transcriptText
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-
-    const segments = lines.map((line, idx) => ({
-      start: idx * 5.0,
-      end: (idx + 1) * 5.0,
-      text_en: line,
-      text_zh: '',
-    }));
+    const segments = parseSubtitles(transcriptText);
 
     try {
       const res = await api<{ id: number }>('/podcasts/import', {

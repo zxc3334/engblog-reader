@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { api } from '../api';
 import { getSelectionInfo } from '../lib/selection';
 import SelectionPopover from '../components/SelectionPopover';
@@ -46,6 +46,7 @@ export default function PodcastReaderPage({ id }: { id: number }) {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const isSeekingRef = useRef(false);
+  const lastAutoPausedSeqRef = useRef<number | null>(null);
 
   const load = () =>
     api<PodcastDetail>(`/podcasts/${id}`)
@@ -84,6 +85,7 @@ export default function PodcastReaderPage({ id }: { id: number }) {
 
   const seekDelta = (delta: number) => {
     if (!audioRef.current) return;
+    lastAutoPausedSeqRef.current = null;
     audioRef.current.currentTime = Math.max(0, Math.min(audioRef.current.duration || 99999, audioRef.current.currentTime + delta));
   };
 
@@ -91,6 +93,7 @@ export default function PodcastReaderPage({ id }: { id: number }) {
     if (!podcast || !audioRef.current) return;
     const seg = podcast.segments.find((s) => s.seq === seq);
     if (!seg) return;
+    lastAutoPausedSeqRef.current = null;
     audioRef.current.currentTime = seg.start;
     audioRef.current.play().catch(() => {});
     setActiveSeq(seq);
@@ -130,7 +133,8 @@ export default function PodcastReaderPage({ id }: { id: number }) {
     // 句末停顿 (Auto-Pause)
     if (autoPause && !loopCurrentSentence) {
       const curSeg = segs.find((s) => s.seq === activeSeq);
-      if (curSeg && t >= curSeg.end) {
+      if (curSeg && t >= curSeg.end && lastAutoPausedSeqRef.current !== activeSeq) {
+        lastAutoPausedSeqRef.current = activeSeq;
         audioRef.current.pause();
         setIsPlaying(false);
       }
@@ -139,6 +143,7 @@ export default function PodcastReaderPage({ id }: { id: number }) {
     if (foundSeq !== activeSeq) {
       setActiveSeq(foundSeq);
       scrollToSeq(foundSeq);
+      lastAutoPausedSeqRef.current = null;
     }
   };
 
@@ -148,6 +153,7 @@ export default function PodcastReaderPage({ id }: { id: number }) {
       audioRef.current.pause();
       setIsPlaying(false);
     } else {
+      lastAutoPausedSeqRef.current = null;
       audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
     }
   };

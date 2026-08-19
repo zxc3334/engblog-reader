@@ -69,3 +69,17 @@ export function highlightAndScroll(container: HTMLElement, quote: string): void 
   sel?.removeAllRanges();
   sel?.addRange(range);
 }
+
+export interface TargetItem {
+  target_type: string;
+  article_id?: number | null;
+  video_id?: number | null;
+  podcast_id?: number | null;
+}
+
+export function getTargetLink(item: TargetItem): string {
+  if (item.target_type === 'podcast' && item.podcast_id) return `#/podcasts/${item.podcast_id}`;
+  if (item.target_type === 'video' && item.video_id)     return `#/videos/${item.video_id}`;
+  if (item.article_id) return `#/articles/${item.article_id}`;
+  return '#/dashboard';
+}

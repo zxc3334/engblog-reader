@@ -1,6 +1,7 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { speak } from '../lib/speech';
+import { getTargetLink } from '../lib/selection';
 import { SCENARIO_TAG_LABELS, type ScenarioTag } from '../components/SelectionPopover';
 
 interface ChunkItem {
@@ -60,15 +61,15 @@ export default function NotesPage() {
 
   const remove = async (id: number) => {
     if (!window.confirm('确定要删除该词块吗？')) return;
-    await api(`/annotations/${id}`, { method: 'DELETE' }).catch(() => {});
-    load(selectedTag, searchQuery);
+    try {
+      await api(`/annotations/${id}`, { method: 'DELETE' });
+      load(selectedTag, searchQuery);
+    } catch (err) {
+      setError((err as Error).message);
+    }
   };
 
-  const link = (a: ChunkItem) => {
-    if (a.target_type === 'podcast') return `#/podcasts/${a.podcast_id}`;
-    if (a.target_type === 'video')   return `#/videos/${a.video_id}`;
-    return `#/articles/${a.article_id}`;
-  };
+  const link = (a: ChunkItem) => getTargetLink(a);
 
   return (
     <div>
