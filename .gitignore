@@ -1,0 +1,17 @@
+node_modules/
+dist/
+data/
+cache/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+.env
+static/audio/ipa/*.mp3
+static/audio/ipa/*.ogg
+static/audio/ipa/*.wav
+.DS_Store
+jackson_blog/
+midscene_run/
+playwright-report/
+test-results/

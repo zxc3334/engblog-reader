@@ -1,0 +1,4 @@
+interface:
+  display_name: "项目源码面试解读"
+  short_description: "默认把完整工程转成中文初学者友好的六章源码知识库与面试训练包"
+  default_prompt: "Use $study-codebase-for-interviews to scan this repository and generate a validated local six-chapter knowledge base in Chinese-first, beginner-friendly language: explain requirements before technology, define every technical term, add a glossary and per-chapter term cards, and put a plain-language flow before each technical trace. Offer publishing only after the local package validates."

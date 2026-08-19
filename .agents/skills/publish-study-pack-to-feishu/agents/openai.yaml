@@ -1,0 +1,4 @@
+interface:
+  display_name: "飞书学习包发布"
+  short_description: "安全预览、发布并验证项目学习包到飞书 Wiki"
+  default_prompt: "Use $publish-study-pack-to-feishu to dry-run a safe Feishu Wiki publishing plan for this validated local study package."
