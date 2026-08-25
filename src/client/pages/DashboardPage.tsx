@@ -20,6 +20,7 @@ interface Streak {
 interface Summary {
   totalArticles: number;
   totalVideos: number;
+  totalPodcasts: number;
   totalAnnotations: number;
   totalReviewed: number;
   reviewDue: number;
@@ -152,6 +153,7 @@ export default function DashboardPage() {
   const stats = [
     { label: '篇文章', value: s.totalArticles, icon: '📄', link: '#/articles' },
     { label: '个视频', value: s.totalVideos,   icon: '🎬', link: '#/videos' },
+    { label: '个播客', value: s.totalPodcasts,  icon: '🎙', link: '#/podcasts' },
     { label: '条批注', value: s.totalAnnotations, icon: '🖍', link: '#/notes' },
     { label: '次复习', value: s.totalReviewed,    icon: '🔄', link: '#/review' },
   ];

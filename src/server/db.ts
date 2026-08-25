@@ -136,6 +136,14 @@ CREATE INDEX IF NOT EXISTS idx_annotations_video ON annotations(target_type, vid
 CREATE INDEX IF NOT EXISTS idx_segments_video ON transcript_segments(video_id, seq);
 CREATE INDEX IF NOT EXISTS idx_overview_video ON video_overview(video_id, seq);
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id);
+CREATE TABLE IF NOT EXISTS podcast_overview (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  podcast_id INTEGER UNIQUE NOT NULL,
+  content TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (podcast_id) REFERENCES podcasts(id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_podcast_segments ON podcast_segments(podcast_id, seq);
 `;
 
@@ -178,6 +186,20 @@ export function initDb(dataDir: string): DatabaseSync {
   }
   if (!artCols.has('finished_at')) {
     db.exec('ALTER TABLE articles ADD COLUMN finished_at TEXT');
+  }
+
+  // 自动迁移：为 podcasts 补充收听进度列
+  const podCols = new Set(
+    (db.prepare('PRAGMA table_info(podcasts)').all() as any[]).map((r: any) => r.name),
+  );
+  if (!podCols.has('listen_progress')) {
+    db.exec('ALTER TABLE podcasts ADD COLUMN listen_progress REAL DEFAULT 0');
+  }
+  if (!podCols.has('listen_segment_seq')) {
+    db.exec('ALTER TABLE podcasts ADD COLUMN listen_segment_seq INTEGER DEFAULT 0');
+  }
+  if (!podCols.has('finished_at')) {
+    db.exec('ALTER TABLE podcasts ADD COLUMN finished_at TEXT');
   }
 
   // 预置 3 期硅谷外企程序员精选播客（如果播客库为空）

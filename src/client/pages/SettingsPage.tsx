@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 
 interface SettingsPayload {
-  llm: { baseUrl: string; model: string; apiKeySet: boolean };
+  llm: { baseUrl: string; model: string; apiKeySet: boolean; apiKeyFromEnv: boolean };
   translate: { targetLang: string };
   tts: { provider: string; apiKeySet: boolean };
-  bilibili: { cookieSet: boolean };
+  bilibili: { cookieSet: boolean; cookieFromEnv: boolean };
 }
 
 export default function SettingsPage() {
@@ -78,7 +78,9 @@ export default function SettingsPage() {
         </div>
         <div className="form-row">
           <label>
-            API Key {s.llm.apiKeySet && <span style={{ color: 'var(--ok)' }}>（已设置，留空保持不变）</span>}
+            API Key {s.llm.apiKeyFromEnv
+              ? <span style={{ color: 'var(--ok)' }}>（已通过环境变量配置）</span>
+              : s.llm.apiKeySet && <span style={{ color: 'var(--ok)' }}>（已设置，留空保持不变）</span>}
           </label>
           <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-…" autoComplete="off" />
         </div>
@@ -88,7 +90,9 @@ export default function SettingsPage() {
         </div>
         <div className="form-row">
           <label>
-            B 站 Cookie（可选，获取 AI 字幕用）{s.bilibili.cookieSet && <span style={{ color: 'var(--ok)' }}>（已设置）</span>}
+            B 站 Cookie（可选，获取 AI 字幕用）{s.bilibili.cookieFromEnv
+              ? <span style={{ color: 'var(--ok)' }}>（已通过环境变量配置）</span>
+              : s.bilibili.cookieSet && <span style={{ color: 'var(--ok)' }}>（已设置）</span>}
           </label>
           <input type="password" value={cookie} onChange={(e) => setCookie(e.target.value)} placeholder="SESSDATA=…; bili_jct=…" autoComplete="off" />
         </div>

@@ -42,7 +42,8 @@ export interface LlmConfig {
 }
 
 export function getLlmConfig(): LlmConfig | null {
-  const apiKey = getSetting('llm.apiKey');
+  const envKey = process.env.DEEPSEEK_API_KEY?.trim();
+  const apiKey = envKey || getSetting('llm.apiKey');
   if (!apiKey) return null;
   return {
     baseUrl: getSetting('llm.baseUrl') || 'https://api.deepseek.com/v1',
@@ -53,16 +54,19 @@ export function getLlmConfig(): LlmConfig | null {
 }
 
 export function getBilibiliCookie(): string | undefined {
-  return getSetting('bilibili.cookie') || undefined;
+  return process.env.BILIBILI_COOKIE?.trim() || getSetting('bilibili.cookie') || undefined;
 }
 
-/** 返回给前端的配置快照（敏感值不回显，只给“是否已设置”标记） */
+/** 返回给前端的配置快照（敏感值不回显，只给"是否已设置"标记） */
 export function getSettingsPayload() {
+  const envApiKey = Boolean(process.env.DEEPSEEK_API_KEY?.trim());
+  const envCookie = Boolean(process.env.BILIBILI_COOKIE?.trim());
   return {
     llm: {
       baseUrl: getSetting('llm.baseUrl') || 'https://api.deepseek.com/v1',
       model: getSetting('llm.model') || 'deepseek-chat',
-      apiKeySet: Boolean(getSetting('llm.apiKey')),
+      apiKeySet: envApiKey || Boolean(getSetting('llm.apiKey')),
+      apiKeyFromEnv: envApiKey,
     },
     translate: {
       targetLang: getSetting('translate.targetLang') || '中文',
@@ -72,7 +76,8 @@ export function getSettingsPayload() {
       apiKeySet: Boolean(getSetting('tts.apiKey')),
     },
     bilibili: {
-      cookieSet: Boolean(getSetting('bilibili.cookie')),
+      cookieSet: envCookie || Boolean(getSetting('bilibili.cookie')),
+      cookieFromEnv: envCookie,
     },
   };
 }

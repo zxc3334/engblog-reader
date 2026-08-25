@@ -190,7 +190,10 @@ export default function SelectionPopover({
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <button onClick={() => setMode('menu')}>←</button>
             <span style={{ fontWeight: 600, fontSize: 13 }}>💡 程序员词块解析</span>
-            <button onClick={onClose}>×</button>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {onAsk && <button onClick={onAsk}>问 AI</button>}
+              <button onClick={onClose}>×</button>
+            </div>
           </div>
 
           {loading && <div className="muted" style={{ marginTop: 12, textAlign: 'center', color: '#9ca3af' }}>AI 正在分析外企工作场景用法…</div>}
@@ -255,6 +258,7 @@ export default function SelectionPopover({
           <div className="row">
             <button onClick={() => setMode('menu')}>←</button>
             <button onClick={() => setMode('note')}>写批注</button>
+            {onAsk && <button onClick={onAsk}>问 AI</button>}
             {translation && !saving && (
               <button
                 onClick={() => doSave({ customTranslation: translation })}

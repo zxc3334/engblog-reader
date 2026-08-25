@@ -60,6 +60,19 @@ export default function IpaPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const audioInstanceRef = useRef<HTMLAudioElement | null>(null);
+  const modalContentRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+
+  // 组件卸载时清理音频实例
+  useEffect(() => {
+    return () => {
+      if (audioInstanceRef.current) {
+        audioInstanceRef.current.pause();
+        audioInstanceRef.current.src = '';
+        audioInstanceRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     api<{ symbols: IpaSymbol[]; pairs: IpaMinimalPair[] }>('/ipa')
@@ -74,11 +87,54 @@ export default function IpaPage() {
       });
   }, []);
 
-  // 监听 Escape 键退出详情 Modal
+  // 监听 Escape 键退出详情 Modal + Focus Trap
   useEffect(() => {
+    if (!selectedSymbol) {
+      // Modal 关闭时恢复焦点到触发元素
+      if (triggerRef.current) {
+        triggerRef.current.focus();
+        triggerRef.current = null;
+      }
+      return;
+    }
+
+    // Modal 打开时记录触发元素并聚焦到 Modal 内第一个可聚焦元素
+    triggerRef.current = document.activeElement as HTMLElement;
+    requestAnimationFrame(() => {
+      if (modalContentRef.current) {
+        const firstFocusable = modalContentRef.current.querySelector<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        firstFocusable?.focus();
+      }
+    });
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && selectedSymbol) {
+      if (e.key === 'Escape') {
         setSelectedSymbol(null);
+        return;
+      }
+
+      if (e.key === 'Tab' && modalContentRef.current) {
+        const focusableElements = modalContentRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusableElements.length === 0) return;
+
+        const first = focusableElements[0];
+        const last = focusableElements[focusableElements.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -418,7 +474,7 @@ export default function IpaPage() {
           aria-modal="true"
           aria-labelledby="ipa-modal-title"
         >
-          <div className="ipa-modal-content card" onClick={(e) => e.stopPropagation()}>
+          <div ref={modalContentRef} className="ipa-modal-content card" onClick={(e) => e.stopPropagation()}>
             <div className="ipa-modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 <span id="ipa-modal-title" className="modal-big-symbol">/{selectedSymbol.symbol}/</span>

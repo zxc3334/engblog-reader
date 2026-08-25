@@ -25,6 +25,18 @@ app.get('/static/audio/ipa/:file', (req, reply) => {
   return reply.type(type).send(readFileSync(p));
 });
 
+// Podcast 静态音频
+app.get('/static/audio/podcasts/:file', (req, reply) => {
+  const file = (req.params as { file: string }).file;
+  if (!/^[a-zA-Z0-9.-]+\.(m4s|mp3|ogg|wav)$/.test(file)) {
+    return reply.code(400).send({ error: 'bad file' });
+  }
+  const p = path.join(process.cwd(), 'static', 'audio', 'podcasts', file);
+  if (!existsSync(p)) return reply.code(404).send({ error: 'not found' });
+  const type = file.endsWith('.m4s') ? 'audio/mp4' : file.endsWith('.ogg') ? 'audio/ogg' : file.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg';
+  return reply.type(type).send(readFileSync(p));
+});
+
 // API 路由
 registerRoutes(app);
 

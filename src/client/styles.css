@@ -1876,6 +1876,16 @@ body.immersive .reader {
   border-color: #bfdbfe;
 }
 
+.podcast-segment.annotation-highlight {
+  animation: annotationFlash 4s ease-out;
+}
+
+@keyframes annotationFlash {
+  0% { background: #fef3c7; border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.3); }
+  60% { background: #fef9c3; border-color: #fbbf24; box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.15); }
+  100% { background: transparent; border-color: var(--border); box-shadow: none; }
+}
+
 .podcast-seg-time {
   font-size: 12px;
   font-family: 'SFMono-Regular', Consolas, monospace;

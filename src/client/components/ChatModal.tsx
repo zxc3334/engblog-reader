@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api';
 
 interface Props {
-  target: { type: 'article' | 'video'; id: number };
+  target: { type: 'article' | 'video' | 'podcast'; id: number };
   context: string;
   onClose: () => void;
 }

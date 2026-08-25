@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
 
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
@@ -143,4 +146,49 @@ export async function getTranscriptFromUrl(subtitleUrl: string): Promise<Transcr
   return body
     .map((b) => ({ start: Number(b.from), end: Number(b.to), text: String(b.content || '').trim() }))
     .filter((s) => s.text);
+}
+
+export async function getAudioStreamUrl(
+  bvid: string,
+  cid: number,
+  cookie?: string,
+): Promise<{ url: string; duration: number }> {
+  const keys = await getWbiKeys(cookie);
+  const { w_rid, wts } = signWbi({ bvid, cid, fnval: 16, fnver: 0, fourk: 1 }, keys.img, keys.sub);
+  const url = `https://api.bilibili.com/x/player/playurl?bvid=${bvid}&cid=${cid}&fnval=16&fnver=0&fourk=1&w_rid=${w_rid}&wts=${wts}`;
+  const headers: Record<string, string> = {
+    'User-Agent': UA,
+    Referer: 'https://www.bilibili.com/',
+  };
+  if (cookie) headers.Cookie = cookie;
+  const res = await fetch(url, { headers });
+  const data = (await res.json()) as any;
+  if (data?.code !== 0) throw new Error(`获取音频流失败: ${data?.message || data?.code}`);
+  const audioUrl: string = data?.data?.dash?.audio?.[0]?.baseUrl;
+  if (!audioUrl) throw new Error('未找到 DASH 音频流');
+  const duration = Math.round((data?.data?.timelength || 0) / 1000);
+  return { url: audioUrl, duration };
+}
+
+export async function downloadAudio(audioUrl: string, savePath: string): Promise<void> {
+  const dir = path.dirname(savePath);
+  mkdirSync(dir, { recursive: true });
+  const res = await fetch(audioUrl, {
+    headers: {
+      'User-Agent': UA,
+      Referer: 'https://www.bilibili.com/',
+    },
+  });
+  if (!res.ok || !res.body) throw new Error(`下载音频失败: HTTP ${res.status}`);
+  const reader = res.body.getReader();
+  const ws = createWriteStream(savePath);
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      ws.write(value);
+    }
+  } finally {
+    ws.end();
+  }
 }

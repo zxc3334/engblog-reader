@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { getDb, lastId } from './db.js';
 import {
@@ -16,6 +16,8 @@ import {
   getVideoMeta,
   getPlayerData,
   getTranscriptFromUrl,
+  getAudioStreamUrl,
+  downloadAudio,
   type TranscriptSegment,
 } from './bilibili.js';
 import { IPA_SYMBOLS, IPA_MINIMAL_PAIRS } from './data/ipa.js';
@@ -481,6 +483,76 @@ export function registerRoutes(app: FastifyInstance): void {
       });
     }
     return { id: podId, title: b.title };
+  });
+
+  app.post('/api/podcasts/import-bilibili', async (req, reply) => {
+    const { url } = req.body as { url?: string };
+    if (!url) return reply.code(400).send({ error: '缺少 url' });
+    try {
+      const bvid = await resolveBvid(url);
+      const meta = await getVideoMeta(bvid);
+      const cookie = getBilibiliCookie();
+
+      // 获取音频流并下载
+      const { url: audioStreamUrl, duration } = await getAudioStreamUrl(bvid, meta.cid, cookie);
+      const saveDir = path.join(process.cwd(), 'static', 'audio', 'podcasts');
+      mkdirSync(saveDir, { recursive: true });
+      const savePath = path.join(saveDir, `${bvid}.m4s`);
+      await downloadAudio(audioStreamUrl, savePath);
+
+      // 尝试获取字幕
+      let segments: TranscriptSegment[] = [];
+      let hasSubtitles = false;
+      let subtitleIsEn = false;
+      try {
+        const { subtitles } = await getPlayerData(bvid, meta.cid, cookie);
+        if (subtitles.length > 0) {
+          const enSub = subtitles.find((s) => s.lan.startsWith('en'));
+          const zhSub = subtitles.find((s) => s.lan.startsWith('zh'));
+          const primary = enSub || zhSub || subtitles[0];
+          subtitleIsEn = primary.lan.startsWith('en');
+          segments = await getTranscriptFromUrl(primary.url);
+          hasSubtitles = segments.length > 0;
+        }
+      } catch {
+        // 字幕获取失败不影响导入
+      }
+
+      // 插入播客记录
+      const db = getDb();
+      const audioUrl = `/static/audio/podcasts/${bvid}.m4s`;
+      const r = db
+        .prepare(
+          'INSERT INTO podcasts (title, show_name, audio_url, cover_url, duration) VALUES (?,?,?,?,?)',
+        )
+        .run(meta.title, meta.uploader, audioUrl, meta.cover, duration);
+      const podId = lastId(r);
+
+      // 插入字幕段落
+      if (hasSubtitles && segments.length > 0) {
+        const insSeg = db.prepare(
+          'INSERT INTO podcast_segments (podcast_id, seq, start, end, text_en, text_zh) VALUES (?,?,?,?,?,?)',
+        );
+        segments.forEach((s, idx) => {
+          insSeg.run(
+            podId, idx, s.start, s.end,
+            subtitleIsEn ? s.text : '',
+            subtitleIsEn ? '' : s.text,
+          );
+        });
+      }
+
+      return {
+        id: podId,
+        title: meta.title,
+        coverUrl: meta.cover,
+        duration,
+        segmentCount: segments.length,
+        hasSubtitles,
+      };
+    } catch (e) {
+      return reply.code(500).send({ error: (e as Error).message });
+    }
   });
 
   app.delete('/api/podcasts/:id', async (req) => {
