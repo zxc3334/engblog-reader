@@ -1924,3 +1924,180 @@ body.immersive .reader {
     padding: 10px 8px;
   }
 }
+
+/* ── B 站账号 & 扫码登录（Task #12）──────────────────── */
+.bili-login-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bili-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bili-dot.on {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.15);
+}
+
+.bili-dot.off {
+  background: #9ca3af;
+}
+
+.bili-dot.loading {
+  background: #d1d5db;
+  animation: biliDotPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes biliDotPulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.bili-login-text {
+  font-size: 14px;
+}
+
+.bili-ok-msg {
+  margin: 8px 0 0;
+  color: var(--ok);
+  font-size: 13px;
+}
+
+.bili-manual {
+  margin-top: 12px;
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+}
+
+.bili-manual summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--muted);
+  user-select: none;
+}
+
+.bili-manual summary:hover {
+  color: var(--text);
+}
+
+.bili-manual[open] summary {
+  margin-bottom: 10px;
+}
+
+/* 扫码登录模态框 */
+.bili-qr-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.bili-qr-card {
+  background: var(--card);
+  border-radius: 16px;
+  width: 320px;
+  max-width: 92vw;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+  text-align: center;
+  animation: biliQrFadeIn 0.22s ease-out;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+@keyframes biliQrFadeIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.bili-qr-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.bili-qr-body {
+  position: relative;
+  margin: 16px auto 0;
+  width: 220px;
+}
+
+.bili-qr-img {
+  width: 100%;
+  display: block;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  transition: opacity 0.3s;
+}
+
+.bili-qr-img.dimmed {
+  opacity: 0.22;
+}
+
+.bili-qr-placeholder {
+  width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.bili-qr-expired-mask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--danger);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.bili-qr-status {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--muted);
+  min-height: 20px;
+}
+
+.bili-qr-status.scanned {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.bili-qr-status.expired,
+.bili-qr-status.error {
+  color: var(--danger);
+}
+
+.bili-qr-status.success {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.bili-qr-hint {
+  margin-top: 8px;
+  padding: 0 20px 16px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}

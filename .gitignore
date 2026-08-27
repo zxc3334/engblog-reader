@@ -10,8 +10,12 @@ cache/
 static/audio/ipa/*.mp3
 static/audio/ipa/*.ogg
 static/audio/ipa/*.wav
+# B 站导入的播客音频缓存（体积大，不入库）
+static/audio/podcasts/
 .DS_Store
 jackson_blog/
+# 临时诊断脚本与调试产物
+.scratch/
 midscene_run/
 playwright-report/
 test-results/

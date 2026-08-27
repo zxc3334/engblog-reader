@@ -5,9 +5,12 @@ import { getDb, lastId } from './db.js';
 import {
   getLlmConfig,
   getBilibiliCookie,
+  getBilibiliRefreshToken,
   getSettingsPayload,
   applySettings,
   getSetting,
+  setSetting,
+  deleteSetting,
 } from './settings.js';
 import { translate, translateSegments, generateOverview, chatReply, explainWord, explainChunk } from './ai.js';
 import { extractArticle } from './extract.js';
@@ -18,6 +21,11 @@ import {
   getTranscriptFromUrl,
   getAudioStreamUrl,
   downloadAudio,
+  checkLogin,
+  generateQrLogin,
+  pollQrLogin,
+  getNavInfo,
+  refreshBilibiliCookie,
   type TranscriptSegment,
 } from './bilibili.js';
 import { IPA_SYMBOLS, IPA_MINIMAL_PAIRS } from './data/ipa.js';
@@ -451,7 +459,10 @@ export function registerRoutes(app: FastifyInstance): void {
         'SELECT id, quote, context_before, context_after, position_ref, translation, note, tag, created_at, updated_at FROM annotations WHERE target_type = ? AND podcast_id = ? ORDER BY id DESC',
       )
       .all('podcast', id);
-    return { ...p, segments, annotations };
+    const ovRow = getDb()
+      .prepare('SELECT content FROM podcast_overview WHERE podcast_id = ?')
+      .get(id) as { content?: string } | undefined;
+    return { ...p, segments, annotations, overview: ovRow?.content ?? null };
   });
 
   app.post('/api/podcasts/import', async (req, reply) => {
@@ -500,23 +511,38 @@ export function registerRoutes(app: FastifyInstance): void {
       const savePath = path.join(saveDir, `${bvid}.m4s`);
       await downloadAudio(audioStreamUrl, savePath);
 
-      // 尝试获取字幕
+      // 尝试获取字幕（lan 兼容 B 站 AI 字幕的 ai-zh / ai-en 前缀）
       let segments: TranscriptSegment[] = [];
       let hasSubtitles = false;
       let subtitleIsEn = false;
+      let subtitleError = '';
       try {
         const { subtitles } = await getPlayerData(bvid, meta.cid, cookie);
         if (subtitles.length > 0) {
-          const enSub = subtitles.find((s) => s.lan.startsWith('en'));
-          const zhSub = subtitles.find((s) => s.lan.startsWith('zh'));
+          const isEn = (lan: string) => /(^|[-_])en/i.test(lan);
+          const isZh = (lan: string) => /(^|[-_])zh/i.test(lan);
+          const enSub = subtitles.find((s) => isEn(s.lan));
+          const zhSub = subtitles.find((s) => isZh(s.lan));
           const primary = enSub || zhSub || subtitles[0];
-          subtitleIsEn = primary.lan.startsWith('en');
+          subtitleIsEn = isEn(primary.lan);
           segments = await getTranscriptFromUrl(primary.url);
           hasSubtitles = segments.length > 0;
+          if (!hasSubtitles) subtitleError = '字幕轨道内容为空';
+        } else if (cookie) {
+          const loginState = await checkLogin(cookie);
+          subtitleError =
+            loginState === 'loggedIn'
+              ? '该视频没有任何字幕轨道'
+              : loginState === 'loggedOut'
+                ? 'B 站 Cookie 已失效（未登录），AI 字幕需要登录态，请到「设置」页重新扫码登录'
+                : '无法验证登录态（网络错误），未能确认 AI 字幕是否可用，请稍后重试';
+        } else {
+          subtitleError = '未配置 B 站 Cookie，AI 字幕需要登录态（可在「设置」页或 .env 配置）';
         }
-      } catch {
-        // 字幕获取失败不影响导入
+      } catch (e) {
+        subtitleError = `字幕获取失败: ${(e as Error).message}`;
       }
+      if (subtitleError) app.log.warn({ bvid, subtitleError }, 'bilibili import: no subtitles');
 
       // 插入播客记录
       const db = getDb();
@@ -549,9 +575,36 @@ export function registerRoutes(app: FastifyInstance): void {
         duration,
         segmentCount: segments.length,
         hasSubtitles,
+        subtitleError: hasSubtitles ? undefined : subtitleError || '未知原因',
       };
     } catch (e) {
       return reply.code(500).send({ error: (e as Error).message });
+    }
+  });
+
+  app.post('/api/podcasts/:id/overview', async (req, reply) => {
+    const id = Number((req.params as { id: string }).id);
+    const db = getDb();
+    const exists = db.prepare('SELECT id FROM podcasts WHERE id = ?').get(id);
+    if (!exists) return reply.code(404).send({ error: 'not found' });
+    const b = (req.body ?? {}) as Record<string, any>;
+    const countHint = Math.min(12, Math.max(1, Math.round(Number(b.countHint)) || 6));
+    const rows = db
+      .prepare('SELECT start, end, text_en, text_zh FROM podcast_segments WHERE podcast_id = ? ORDER BY seq')
+      .all(id) as any[];
+    const segs = rows
+      .map((r) => ({ start: Number(r.start) || 0, end: Number(r.end) || 0, text: String(r.text_en || r.text_zh || '').trim() }))
+      .filter((s) => s.text);
+    if (segs.length === 0) return reply.code(400).send({ error: '该播客没有逐字稿，无法生成 Overview' });
+    try {
+      const chapters = await generateOverview(segs, countHint);
+      if (chapters.length === 0) return reply.code(502).send({ error: 'LLM 未返回章节内容' });
+      db.prepare(
+        "INSERT INTO podcast_overview (podcast_id, content) VALUES (?, ?) ON CONFLICT(podcast_id) DO UPDATE SET content = excluded.content, created_at = datetime('now')",
+      ).run(id, JSON.stringify(chapters));
+      return { ok: true, overview: JSON.stringify(chapters) };
+    } catch (e) {
+      return reply.code(502).send({ error: (e as Error).message });
     }
   });
 
@@ -559,9 +612,91 @@ export function registerRoutes(app: FastifyInstance): void {
     const id = Number((req.params as { id: string }).id);
     const db = getDb();
     db.prepare('DELETE FROM podcast_segments WHERE podcast_id = ?').run(id);
+    db.prepare('DELETE FROM podcast_overview WHERE podcast_id = ?').run(id);
     db.prepare('DELETE FROM annotations WHERE target_type = ? AND podcast_id = ?').run('podcast', id);
     db.prepare('DELETE FROM podcasts WHERE id = ?').run(id);
     return { ok: true };
+  });
+
+  // ── B 站扫码登录 & Cookie 管理 ──
+  function persistBilibiliCredential(cookie: string, refreshToken: string): void {
+    setSetting('bilibili.cookie', cookie);
+    // 原子配对：新凭证未返回 refresh_token 时必须删除旧值，
+    // 避免残留上一个账号的旧 token 与新 cookie 错配
+    if (refreshToken) setSetting('bilibili.refresh_token', refreshToken);
+    else deleteSetting('bilibili.refresh_token');
+    setSetting('bilibili.cookie_updated_at', new Date().toISOString());
+  }
+
+  app.post('/api/bilibili/qr-login', async (_req, reply) => {
+    try {
+      const ticket = await generateQrLogin();
+      return { qrcodeUrl: ticket.qrcodeUrl, qrcodeKey: ticket.qrcodeKey };
+    } catch (e) {
+      return reply.code(502).send({ error: (e as Error).message });
+    }
+  });
+
+  app.get('/api/bilibili/qr-status', async (req, reply) => {
+    const qrcodeKey = (req.query as { qrcodeKey?: string }).qrcodeKey;
+    if (!qrcodeKey) return reply.code(400).send({ error: '缺少 qrcodeKey' });
+    try {
+      const result = await pollQrLogin(qrcodeKey);
+      if (result.status === 'success' && result.cookie) {
+        persistBilibiliCredential(result.cookie, result.refreshToken || '');
+      }
+      return {
+        status: result.status,
+        code: result.code,
+        message: result.message,
+        loggedIn: result.status === 'success',
+      };
+    } catch (e) {
+      return reply.code(502).send({ error: (e as Error).message });
+    }
+  });
+
+  app.get('/api/bilibili/login-status', async () => {
+    // 契约：{ loggedIn, userName?, cookieUpdatedAt?, hasRefreshToken }
+    const hasRefreshToken = Boolean(getSetting('bilibili.refresh_token'));
+    const cookie = getBilibiliCookie();
+    if (!cookie) {
+      return { loggedIn: false, userName: undefined, cookieUpdatedAt: undefined, hasRefreshToken };
+    }
+    try {
+      const nav = await getNavInfo(cookie);
+      return {
+        loggedIn: nav.loggedIn,
+        userName: nav.userName,
+        cookieUpdatedAt: getSetting('bilibili.cookie_updated_at'),
+        hasRefreshToken,
+      };
+    } catch (e) {
+      // 网络错误 ≠ 未登录：返回明确错误信息而非裸 500，前端据此提示重试
+      return {
+        loggedIn: false,
+        userName: undefined,
+        cookieUpdatedAt: getSetting('bilibili.cookie_updated_at'),
+        hasRefreshToken,
+        error: `无法验证登录态（网络错误）: ${(e as Error).message}`,
+      };
+    }
+  });
+
+  app.post('/api/bilibili/refresh-cookie', async (_req, reply) => {
+    const cookie = getBilibiliCookie();
+    if (!cookie) return reply.code(400).send({ error: '尚未配置 B 站 Cookie' });
+    const refreshToken = getBilibiliRefreshToken();
+    if (!refreshToken) {
+      return reply.code(400).send({ error: '缺少 refresh_token，无法自动续期（请先扫码登录）' });
+    }
+    try {
+      const result = await refreshBilibiliCookie(cookie, refreshToken);
+      persistBilibiliCredential(result.cookie, result.refreshToken);
+      return { ok: true, cookieUpdatedAt: getSetting('bilibili.cookie_updated_at') };
+    } catch (e) {
+      return reply.code(502).send({ error: (e as Error).message });
+    }
   });
 
   // ── AI 对话 ──
